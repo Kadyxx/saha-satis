@@ -11,6 +11,17 @@ configs:
   Release: release
   FreeDevice: release
 
+# FreeDevice kimlik öneki ve takım kimliği git'e girmeyen yerel dosyadan okunur (Config/LocalSigning.xcconfig;
+# örnek: Config/LocalSigning.example.xcconfig). Dosya yoksa varsayılanlar (com.kadyxx, takım boş) geçerlidir.
+configFiles:
+  FreeDevice: Config/FreeDevice.xcconfig
+
+# Harici paketler (Swift Package Manager). CoreXLSX: Excel (.xlsx) müşteri içe aktarma.
+packages:
+  CoreXLSX:
+    url: https://github.com/CoreOffice/CoreXLSX
+    from: 0.14.1
+
 options:
   bundleIdPrefix: com.example
   deploymentTarget:
@@ -34,8 +45,15 @@ settings:
     ICLOUD_CONTAINER_ID: iCloud.com.example.sahasatis
   configs:
     FreeDevice:
-      APP_BUNDLE_ID: com.kadyxx.sahasatis
-      APP_GROUP_ID: group.com.kadyxx.sahasatis
+      # BUNDLE_ID_PREFIX ve DEVELOPMENT_TEAM: Config/FreeDevice.xcconfig (+ yerel LocalSigning.xcconfig).
+      APP_BUNDLE_ID: $(BUNDLE_ID_PREFIX).sahasatis
+      APP_GROUP_ID: group.$(BUNDLE_ID_PREFIX).sahasatis
+      # Telefonda akıcı çalışması için tam optimizasyon; hata ayıklama araçları kapalı. İmzalama geliştirme imzası.
+      SWIFT_OPTIMIZATION_LEVEL: -O
+      SWIFT_COMPILATION_MODE: wholemodule
+      GCC_OPTIMIZATION_LEVEL: s
+      ENABLE_TESTABILITY: NO
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
 
 targets:
   SahaSatis:
@@ -84,6 +102,7 @@ targets:
     dependencies:
       - target: SahaSatisWidget
         embed: true
+      - package: CoreXLSX
 
   SahaSatisWidget:
     type: app-extension
@@ -154,6 +173,9 @@ schemes:
         SahaSatisWidget: all
     run:
       config: FreeDevice
+      # Hata ayıklayıcı bağlanmadan çalışır (telefonda gecikme azalır); Main Thread Checker kapalı.
+      debugEnabled: false
+      disableMainThreadChecker: true
     profile:
       config: FreeDevice
     analyze:

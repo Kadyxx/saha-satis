@@ -151,13 +151,29 @@ struct OpportunityDetailView: View {
         .listRowBackground(Theme.surface)
     }
 
-    /// Kapanış tarihinden önce kurulan açık hatırlatma (varsa).
+    /// Sonraki adım / takip tarihi ve kapanış tarihinden önce kurulan açık hatırlatma (varsa).
     @ViewBuilder
     private var reminderSection: some View {
-        if let task = (opportunity.tasks ?? []).first(where: { $0.source == .opportunityClose && !$0.isDone }) {
-            Section("Hatırlatma") {
-                Label(AppFormat.dateTime(task.dueDate), systemImage: "bell")
-                    .foregroundStyle(Theme.textPrimary)
+        let closeTask = (opportunity.tasks ?? []).first(where: { $0.source == .opportunityClose && !$0.isDone })
+        let hasNextStep = !opportunity.nextStep.isEmpty || opportunity.nextStepDate != nil
+        if closeTask != nil || hasNextStep {
+            Section("Takip ve hatırlatma") {
+                if !opportunity.nextStep.isEmpty {
+                    LabeledContent("Sonraki adım") {
+                        Text(opportunity.nextStep)
+                            .multilineTextAlignment(.trailing)
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                }
+                if let date = opportunity.nextStepDate {
+                    LabeledContent("Takip tarihi") {
+                        Text(AppFormat.date(date)).foregroundStyle(Theme.textPrimary)
+                    }
+                }
+                if let closeTask {
+                    Label("Kapanış hatırlatması: " + AppFormat.dateTime(closeTask.dueDate), systemImage: "bell")
+                        .foregroundStyle(Theme.textPrimary)
+                }
             }
             .listRowBackground(Theme.surface)
         }

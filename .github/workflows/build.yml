@@ -22,7 +22,7 @@ jobs:
   test:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -48,6 +48,13 @@ jobs:
             -resultBundlePath artifacts/Test.xcresult \
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee artifacts/xcodebuild.log
+
+      - name: Hataları göster
+        if: failure()
+        run: |
+          grep -nE "error:|TEST FAILED|BUILD FAILED|failed \(" artifacts/xcodebuild.log | head -80 || true
+          xcrun xcresulttool get build-results --path artifacts/Test.xcresult 2>&1 | head -150 || true
+          xcrun xcresulttool get test-results summary --path artifacts/Test.xcresult 2>&1 | head -120 || true
 
       - name: Artifact yükle
         if: always()

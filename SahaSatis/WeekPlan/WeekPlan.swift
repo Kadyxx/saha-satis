@@ -163,7 +163,7 @@ enum VisitSuggester {
         }
         return result.sorted { lhs, rhs in
             if lhs.primary.priority != rhs.primary.priority { return lhs.primary.priority < rhs.primary.priority }
-            let (l, r) = (ratingRank(lhs.customer.rating), ratingRank(rhs.customer.rating))
+            let (l, r) = (context.rules.rank(lhs.customer.rating), context.rules.rank(rhs.customer.rating))
             if l != r { return l < r }
             return lhs.customer.name.compare(rhs.customer.name, options: [.caseInsensitive], range: nil, locale: turkish) == .orderedAscending
         }
@@ -206,11 +206,4 @@ enum VisitSuggester {
         return reasons
     }
 
-    private static func ratingRank(_ rating: CustomerRating) -> Int {
-        switch rating {
-        case .important: return 0
-        case .promising: return 1
-        case .weak: return 2
-        }
-    }
 }

@@ -91,6 +91,9 @@ struct OpportunityRecord: Codable, Equatable, Sendable {
     var stageRaw: String
     var expectedCloseDate: Date?
     var lostReason: String
+    /// Eski yedeklerde yok (opsiyonel).
+    var nextStep: String?
+    var nextStepDate: Date?
     var customerID: UUID?
 }
 

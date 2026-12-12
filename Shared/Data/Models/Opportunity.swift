@@ -16,6 +16,10 @@ final class Opportunity {
     var stageRaw: String = OpportunityStage.lead.rawValue
     var expectedCloseDate: Date?
     var lostReason: String = ""
+    /// Teklifi olmayan fırsatlar da takip edilebilsin diye: sonraki adım metni ve takip tarihi. Tarih seçilince
+    /// açık bir `FollowUpTask` (`TaskSource.opportunityNextStep`) oluşur; Bugün ekranında ve widget'ta görünür.
+    var nextStep: String = ""
+    var nextStepDate: Date?
 
     var customer: Customer?
     @Relationship(deleteRule: .nullify, inverse: \Quote.opportunity)

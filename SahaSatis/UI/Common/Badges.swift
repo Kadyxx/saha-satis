@@ -1,34 +1,21 @@
 import SwiftUI
 
-extension CustomerRating {
-    /// Rozet zemin rengi (SPEC → Renk paleti: Önemli = action, Potansiyelli = brand, Zayıf = gri).
-    var badgeBackground: Color {
-        switch self {
-        case .important: return Theme.ratingImportant
-        case .promising: return Theme.ratingPromising
-        case .weak: return Theme.ratingWeak
-        }
-    }
-
-    /// Rozet yazı rengi: turkuaz/turuncu/gri zeminin üstünde onAction / onBrand.
-    var badgeForeground: Color {
-        switch self {
-        case .important: return Theme.onAction
-        case .promising, .weak: return Theme.onBrand
-        }
-    }
-}
-
+/// Değerlendirme rozeti: ad, renk ve yazı rengi Ayarlar'daki seçenekten gelir (`AppSettings.ratingOptions`).
+/// `AppSettings` uygulama kökünde ortama konur; seçenek yeniden adlandırılınca/renklenince rozetler kendiliğinden güncellenir.
 struct RatingBadge: View {
     let rating: CustomerRating
 
+    @EnvironmentObject private var settings: AppSettings
+
     var body: some View {
-        Text(rating.title)
+        let option = settings.option(for: rating)
+        let swatch = RatingPalette.swatch(for: option.colorKey)
+        Text(option.name)
             .font(.caption.weight(.semibold))
-            .foregroundStyle(rating.badgeForeground)
+            .foregroundStyle(swatch.foreground)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
-            .background(rating.badgeBackground, in: Capsule())
+            .background(swatch.background, in: Capsule())
     }
 }
 

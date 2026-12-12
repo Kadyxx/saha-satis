@@ -15,11 +15,6 @@ extension AppSettings {
 
     /// Ziyaret sıklığı eşikleri (değerlendirme başına gün) ve görev saati.
     var visitFrequencyRules: VisitFrequencyRules {
-        VisitFrequencyRules(
-            importantDays: visitFrequencyImportantDays,
-            promisingDays: visitFrequencyPromisingDays,
-            weakDays: visitFrequencyWeakDays,
-            reminderTime: defaultReminderTime
-        )
+        VisitFrequencyRules(options: ratingOptions, reminderTime: defaultReminderTime)
     }
 }

@@ -89,3 +89,6 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Yerel imzalama ayarları (kişiye özel; örnek: Config/LocalSigning.example.xcconfig)
+Config/LocalSigning.xcconfig

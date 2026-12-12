@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 private struct CustomerEditTarget: Identifiable {
     let id = UUID()
@@ -55,7 +56,7 @@ struct CustomersView: View {
                     Button { showFileImporter = true } label: {
                         Image(systemName: "square.and.arrow.down")
                     }
-                    .accessibilityLabel("CSV'den içe aktar")
+                    .accessibilityLabel("CSV veya Excel'den içe aktar")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { cardSession = CardScanSession() } label: {
@@ -104,17 +105,17 @@ struct CustomersView: View {
             }
             .fileImporter(
                 isPresented: $showFileImporter,
-                allowedContentTypes: [.commaSeparatedText, .plainText, .text, .data]
+                allowedContentTypes: [.commaSeparatedText, .plainText, .text, UTType(filenameExtension: "xlsx") ?? .data, .data]
             ) { result in
                 switch result {
                 case .success(let url):
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    if let data = try? Data(contentsOf: url),
-                       let session = ImportSession.make(fileName: url.lastPathComponent, data: data) {
-                        importSession = session
-                    } else {
-                        importError = "Dosya okunamadı veya veri satırı yok. CSV (UTF-8 ya da Windows-1254) olmalı."
+                    do {
+                        let data = try Data(contentsOf: url)
+                        importSession = try ImportSession.load(fileName: url.lastPathComponent, data: data)
+                    } catch {
+                        importError = error.localizedDescription
                     }
                 case .failure(let error):
                     importError = error.localizedDescription
@@ -199,8 +200,8 @@ struct CustomersView: View {
             }
             Picker("Değerlendirme", selection: $model.filter.rating) {
                 Text("Tüm değerlendirmeler").tag(CustomerRating?.none)
-                ForEach(CustomerRating.allCases, id: \.self) { rating in
-                    Text(rating.title).tag(CustomerRating?.some(rating))
+                ForEach(settings.pickerOptions(including: model.filter.rating)) { option in
+                    Text(option.name).tag(CustomerRating?.some(option.rating))
                 }
             }
             Toggle("Migrasyon fırsatı olanlar", isOn: $model.filter.migration)

@@ -154,7 +154,7 @@ final class SettingsHelpersTests: XCTestCase {
         XCTAssertEqual(CustomerStatus.current.title, "Mevcut")
         XCTAssertEqual(CustomerStatus.potential.title, "Aday")
         XCTAssertEqual(CustomerStatus.passive.title, "Pasif")
-        XCTAssertEqual(CustomerRating.promising.title, "Potansiyelli", "Değerlendirme rozeti aynı kalır")
+        XCTAssertEqual(RatingOption.defaults().first { $0.id == CustomerRating.promising.id }?.name, "Potansiyelli", "Değerlendirme rozeti aynı kalır")
     }
 
     func testTurkishUppercaseUsesDottedI() {
@@ -232,7 +232,7 @@ final class SampleDataTests: XCTestCase {
         let customers = try env.repos.customers.fetchAll()
         XCTAssertEqual(customers.count, 6)
         XCTAssertGreaterThanOrEqual(Set(customers.map(\.city)).count, 5)
-        XCTAssertEqual(Set(customers.map(\.rating)), Set(CustomerRating.allCases))
+        XCTAssertEqual(Set(customers.map(\.rating)), Set([CustomerRating.important, .promising, .weak]))
         XCTAssertEqual(Set(customers.map(\.status)), Set(CustomerStatus.allCases))
 
         let showcase = try XCTUnwrap(customers.first { $0.name == SampleData.showcaseName })

@@ -173,6 +173,31 @@ sınırlı sayıda yeni uygulama kimliği oluşturulabilir. Kimlikleri değişti
 Apple ID'yi Xcode'dan kaldırmak iPhone'daki uygulamayı silmez; kalan süre boyunca çalışmaya devam eder. Sonraki
 yenilemede Apple ID'yi yeniden eklersin.
 
+## Güncellemeyi kurma
+
+Uygulama zaten telefondaysa yeni sürümü şöyle kur:
+
+1. Terminalde proje klasöründe: `git pull`
+2. `xcodegen generate` (yeni paketler ve ayarlar için şart; Excel içe aktarma CoreXLSX paketini ilk açılışta indirir, internet gerekir).
+3. `open SahaSatis.xcodeproj`. Xcode'da Apple ID ekli değilse: **Xcode → Settings → Accounts → +** ile ekle.
+4. Şemayı **SahaSatis-FreeDevice** yap. **Signing & Capabilities** sekmesinde hem **SahaSatis** hem **SahaSatisWidget** hedefinde **Team** olarak Personal Team'ini seç.
+5. Telefonu bağla, üstten telefonu seç, **▶** ile çalıştır.
+
+> **Uygulamayı telefondan silme.** Üstüne kur; silersen müşteri ve ziyaret verilerin de gider. Emin olmak için önce Ayarlar'dan yedek al.
+
+FreeDevice artık **Release optimizasyonlu** derlenir (yazarken donma azalır); ilk derleme eskisinden biraz uzun sürebilir.
+
+## Başka bir kişi kendi telefonuna kurmak isterse
+
+Her kişi kendi Apple ID'siyle, kendi verisiyle kurar (veriler paylaşılmaz).
+
+1. `Config/LocalSigning.example.xcconfig` dosyasını `Config/LocalSigning.xcconfig` olarak kopyala (bu dosya git'e girmez).
+2. İçinde `BUNDLE_ID_PREFIX` değerini kendine özgü bir şeyle değiştir (ör. `com.ahmet`). App Group otomatik `group.<önek>.sahasatis` olur.
+3. İstersen `DEVELOPMENT_TEAM` alanına kendi Team ID'ni yaz; boş bırakırsan Xcode'da Personal Team'i elle seçersin.
+4. `xcodegen generate`, sonra yukarıdaki "Güncellemeyi kurma" 3-5. adımlar.
+
+Başka bir Apple ID, ilk sahibin kimliğini (`com.kadyxx...`) kullanamaz; önek değişmezse imzalama "kimlik kullanımda" diye hata verir.
+
 ## Sık karşılaşılan sorunlar
 
 | Belirti | Çözüm |

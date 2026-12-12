@@ -54,7 +54,7 @@ final class SwiftDataBackupRepository: BackupRepository {
                 id: o.id, createdAt: o.createdAt, updatedAt: o.updatedAt, ownerUserID: o.ownerUserID,
                 title: o.title, details: o.details, estimatedValue: o.estimatedValue,
                 currencyRaw: o.currencyRaw, stageRaw: o.stageRaw, expectedCloseDate: o.expectedCloseDate,
-                lostReason: o.lostReason, customerID: o.customer?.id
+                lostReason: o.lostReason, nextStep: o.nextStep, nextStepDate: o.nextStepDate, customerID: o.customer?.id
             )
         }.sorted { $0.id.uuidString < $1.id.uuidString }
 
@@ -169,6 +169,7 @@ final class SwiftDataBackupRepository: BackupRepository {
             model.details = r.details; model.estimatedValue = r.estimatedValue
             model.currencyRaw = r.currencyRaw; model.stageRaw = r.stageRaw
             model.expectedCloseDate = r.expectedCloseDate; model.lostReason = r.lostReason
+            model.nextStep = r.nextStep ?? ""; model.nextStepDate = r.nextStepDate
             model.customer = r.customerID.flatMap { customers[$0] }
             opportunities[r.id] = model
         }

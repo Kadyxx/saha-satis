@@ -1,0 +1,7 @@
+// FreeDevice yapılandırması için kimlik öneki ve takım kimliği.
+// Varsayılanlar aşağıdadır; kendi Apple ID'nle kuracaksan Config/LocalSigning.example.xcconfig dosyasını
+// Config/LocalSigning.xcconfig olarak kopyalayıp doldur (o dosya git'e girmez, aşağıda isteğe bağlı eklenir).
+BUNDLE_ID_PREFIX = com.kadyxx
+DEVELOPMENT_TEAM =
+
+#include? "LocalSigning.xcconfig"

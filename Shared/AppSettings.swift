@@ -92,6 +92,7 @@ final class AppSettings: ObservableObject {
         static let freqImportant = "reminders.visitFrequencyDays.important"
         static let freqPromising = "reminders.visitFrequencyDays.promising"
         static let freqWeak = "reminders.visitFrequencyDays.weak"
+        static let ratingOptions = "ratings.options"
         static let followUpDays = "reminders.quoteFollowUpDays"
         static let expiryEnabled = "reminders.quoteExpiry.enabled"
         static let expiryDays = "reminders.quoteExpiry.daysBefore"
@@ -133,9 +134,11 @@ final class AppSettings: ObservableObject {
     }
     @Published var weekendNotificationsEnabled: Bool { didSet { defaults.set(weekendNotificationsEnabled, forKey: Key.weekend) } }
 
-    @Published var visitFrequencyImportantDays: Int { didSet { defaults.set(visitFrequencyImportantDays, forKey: Key.freqImportant) } }
-    @Published var visitFrequencyPromisingDays: Int { didSet { defaults.set(visitFrequencyPromisingDays, forKey: Key.freqPromising) } }
-    @Published var visitFrequencyWeakDays: Int { didSet { defaults.set(visitFrequencyWeakDays, forKey: Key.freqWeak) } }
+    /// Değerlendirme seçenekleri (ad, renk, ziyaret sıklığı; sıra = öncelik). Hiç kaydedilmemişse varsayılan üç seçenek
+    /// (eski sıklık ayarları korunur). Müşteriler yalnızca seçeneğin `id`'sini tutar.
+    @Published var ratingOptions: [RatingOption] {
+        didSet { defaults.set(try? JSONEncoder().encode(ratingOptions), forKey: Key.ratingOptions) }
+    }
 
     /// Teklif gönderiminden kaç gün sonra takip hatırlatılacağı (varsayılan 3 ve 7).
     @Published var quoteFollowUpDays: [Int] { didSet { defaults.set(quoteFollowUpDays, forKey: Key.followUpDays) } }
@@ -210,9 +213,15 @@ final class AppSettings: ObservableObject {
         endOfDayReminderTime = time(Key.endOfDayTime, Self.defaultEndOfDayTime)
         // Varsayılan kapalı: sabah özeti "her iş günü" ve görevler iş günlerine kayar (SPEC); açmak kullanıcıya bırakıldı.
         weekendNotificationsEnabled = flag(Key.weekend, false)
-        visitFrequencyImportantDays = number(Key.freqImportant, 30)
-        visitFrequencyPromisingDays = number(Key.freqPromising, 60)
-        visitFrequencyWeakDays = number(Key.freqWeak, 120)
+        // Eski sürümde sıklıklar üç ayrı anahtardaydı; seçenekler hiç kaydedilmediyse onlardan türetilir.
+        ratingOptions = defaults.data(forKey: Key.ratingOptions)
+            .flatMap { try? JSONDecoder().decode([RatingOption].self, from: $0) }
+            .flatMap { $0.isEmpty ? nil : $0 }
+            ?? RatingOption.defaults(
+                important: number(Key.freqImportant, 30),
+                promising: number(Key.freqPromising, 60),
+                weak: number(Key.freqWeak, 120)
+            )
         quoteFollowUpDays = (defaults.array(forKey: Key.followUpDays) as? [Int]) ?? Self.defaultQuoteFollowUpDays
         quoteExpiryWarningEnabled = flag(Key.expiryEnabled, true)
         quoteExpiryWarningDays = number(Key.expiryDays, Self.defaultQuoteExpiryWarningDays)
@@ -236,5 +245,48 @@ final class AppSettings: ObservableObject {
             return shared
         }
         return .standard
+    }
+}
+
+// MARK: - Değerlendirme seçenekleri
+
+extension AppSettings {
+    /// Anahtara karşılık gelen seçenek; listede yoksa "Tanımsız" yedeği.
+    func option(for rating: CustomerRating) -> RatingOption {
+        ratingOptions.first { $0.id == rating.id } ?? RatingOption.unknown(rating)
+    }
+
+    /// Öncelik sırası (0 = en öncelikli); listede olmayan en sonda.
+    func ratingRank(_ rating: CustomerRating) -> Int {
+        ratingOptions.firstIndex { $0.id == rating.id } ?? ratingOptions.count
+    }
+
+    /// Seçici için seçenekler; müşterinin mevcut değerlendirmesi listede yoksa (silinmiş/bilinmeyen) o da eklenir.
+    func pickerOptions(including rating: CustomerRating?) -> [RatingOption] {
+        guard let rating, !ratingOptions.contains(where: { $0.id == rating.id }) else { return ratingOptions }
+        return ratingOptions + [RatingOption.unknown(rating)]
+    }
+
+    func visitFrequencyDays(forRatingID id: String) -> Int? {
+        ratingOptions.first { $0.id == id }?.visitFrequencyDays
+    }
+
+    func setVisitFrequencyDays(_ days: Int, forRatingID id: String) {
+        guard let index = ratingOptions.firstIndex(where: { $0.id == id }) else { return }
+        ratingOptions[index].visitFrequencyDays = days
+    }
+
+    /// Varsayılan seçeneklerin sıklıkları (kısayol; seçenekler düzenlendiyse ilgili seçenek yoksa varsayılan değer döner).
+    var visitFrequencyImportantDays: Int {
+        get { visitFrequencyDays(forRatingID: CustomerRating.important.id) ?? 30 }
+        set { setVisitFrequencyDays(newValue, forRatingID: CustomerRating.important.id) }
+    }
+    var visitFrequencyPromisingDays: Int {
+        get { visitFrequencyDays(forRatingID: CustomerRating.promising.id) ?? 60 }
+        set { setVisitFrequencyDays(newValue, forRatingID: CustomerRating.promising.id) }
+    }
+    var visitFrequencyWeakDays: Int {
+        get { visitFrequencyDays(forRatingID: CustomerRating.weak.id) ?? 120 }
+        set { setVisitFrequencyDays(newValue, forRatingID: CustomerRating.weak.id) }
     }
 }

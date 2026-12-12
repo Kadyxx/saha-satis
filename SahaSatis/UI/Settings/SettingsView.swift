@@ -4,6 +4,7 @@ enum SettingsRoute: Hashable {
     case cities
     case productFamilies
     case claudeInstruction
+    case ratingOptions
 }
 
 /// Ayarlar sekmesi: profil, bölge, hatırlatmalar, dışa aktarma ve hakkında.
@@ -39,6 +40,7 @@ struct SettingsView: View {
                     regionSection
                     installedBaseSection
                     remindersSection
+                    NotificationSettingsSection()
                     visitFrequencySection
                     opportunitySection
                     quoteSection
@@ -71,6 +73,8 @@ struct SettingsView: View {
                     ProductFamiliesSettingsView(settings: settings)
                 case .claudeInstruction:
                     ClaudeInstructionSettingsView(settings: settings)
+                case .ratingOptions:
+                    RatingOptionsSettingsView(settings: settings)
                 }
             }
         }
@@ -140,13 +144,17 @@ struct SettingsView: View {
 
     private var visitFrequencySection: some View {
         Section {
-            Stepper("Önemli: \(settings.visitFrequencyImportantDays) gün", value: $settings.visitFrequencyImportantDays, in: 5...365, step: 5)
-            Stepper("Potansiyelli: \(settings.visitFrequencyPromisingDays) gün", value: $settings.visitFrequencyPromisingDays, in: 5...365, step: 5)
-            Stepper("Zayıf: \(settings.visitFrequencyWeakDays) gün", value: $settings.visitFrequencyWeakDays, in: 5...365, step: 5)
+            NavigationLink(value: SettingsRoute.ratingOptions) {
+                LabeledContent("Değerlendirme seçenekleri", value: "\(settings.ratingOptions.count) seçenek")
+            }
+            ForEach(settings.ratingOptions) { option in
+                LabeledContent(option.name, value: "\(option.visitFrequencyDays) gün")
+                    .font(.subheadline)
+            }
         } header: {
             Text("Ziyaret sıklığı")
         } footer: {
-            Text("Son ziyaretten bu kadar gün geçen müşteriler için ziyaret hatırlatması oluşur.")
+            Text("Son ziyaretten bu kadar gün geçen müşteriler için ziyaret hatırlatması oluşur. Sıklıkları seçeneğe dokunarak değiştirin.")
         }
         .listRowBackground(Theme.surface)
     }
@@ -233,7 +241,7 @@ struct SettingsView: View {
         } header: {
             Text("İçe aktarma")
         } footer: {
-            Text("Müşteriler sekmesindeki içe aktarma düğmesiyle CSV yükleyin. Şablon Excel'de açılır (ayraç ;, UTF-8).")
+            Text("Müşteriler sekmesindeki içe aktarma düğmesiyle CSV veya Excel (.xlsx) yükleyin. Excel'de \"Müşteriler\" sayfası okunur (yoksa ilk sayfa); başlıklardaki \" *\" yok sayılır. CSV şablonu Excel'de açılır (ayraç ;, UTF-8).")
         }
         .listRowBackground(Theme.surface)
     }

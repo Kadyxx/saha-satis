@@ -1,0 +1,7 @@
+// Bu dosyayı "LocalSigning.xcconfig" adıyla kopyala (aynı klasör) ve doldur. LocalSigning.xcconfig git'e girmez.
+//
+// BUNDLE_ID_PREFIX: kendi benzersiz önekin (ör. com.ahmet). Uygulama kimliği <önek>.sahasatis, widget <önek>.sahasatis.widget,
+//                  App Group group.<önek>.sahasatis olur. Başkasının kullandığı bir önek seçme (Apple "kimlik kullanımda" der).
+// DEVELOPMENT_TEAM: Xcode > Settings > Accounts > Apple ID'n > Personal Team > "Team ID" (10 karakter, ör. AB12CDE345).
+BUNDLE_ID_PREFIX = com.ornek
+DEVELOPMENT_TEAM = ABCDE12345

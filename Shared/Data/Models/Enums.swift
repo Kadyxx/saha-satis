@@ -2,6 +2,7 @@ import Foundation
 
 // SwiftData + CloudKit için modellerde bu enum'lar ham String olarak (`...Raw`) saklanır;
 // modeller üzerinde güvenli erişim için `status`, `rating` gibi hesaplanan özellikler vardır.
+// (`CustomerRating` istisnadır: kullanıcı tanımlı seçeneklerin anahtarıdır, bkz. `RatingOption`.)
 // Arayüz metinleri (`title`) Türkçe, kod tanımlayıcıları İngilizcedir.
 
 enum CustomerStatus: String, Codable, CaseIterable, Sendable {
@@ -18,18 +19,20 @@ enum CustomerStatus: String, Codable, CaseIterable, Sendable {
     }
 }
 
-enum CustomerRating: String, Codable, CaseIterable, Sendable {
-    case important
-    case promising
-    case weak
+/// Müşteri değerlendirmesinin anahtarı. Değerlendirme seçenekleri kullanıcı tarafından düzenlenebilir
+/// (Ayarlar → Değerlendirme seçenekleri, `RatingOption`); müşteride yalnızca bu anahtar (`Customer.ratingRaw`) saklanır.
+/// Varsayılan üç seçeneğin anahtarları eski sabit enum'un ham değerleriyle aynıdır (veri göçü gerekmez).
+struct CustomerRating: Hashable, Identifiable, Sendable {
+    let id: String
 
-    var title: String {
-        switch self {
-        case .important: return "Önemli"
-        case .promising: return "Potansiyelli"
-        case .weak: return "Zayıf"
-        }
-    }
+    init(id: String) { self.id = id }
+
+    /// Anahtar (eski enum ile uyum için `rawValue` adı da var).
+    var rawValue: String { id }
+
+    static let important = CustomerRating(id: "important")
+    static let promising = CustomerRating(id: "promising")
+    static let weak = CustomerRating(id: "weak")
 }
 
 enum VisitType: String, Codable, CaseIterable, Sendable {
@@ -142,6 +145,8 @@ enum TaskSource: String, Codable, CaseIterable, Sendable {
     case quoteExpiry
     case visitFrequency
     case opportunityClose
+    /// Fırsatın "Sonraki adım" + "Takip tarihi" alanlarından doğan görev (teklifsiz fırsat takibi).
+    case opportunityNextStep
 
     var title: String {
         switch self {
@@ -151,6 +156,7 @@ enum TaskSource: String, Codable, CaseIterable, Sendable {
         case .quoteExpiry: return "Teklif geçerlilik uyarısı"
         case .visitFrequency: return "Ziyaret sıklığı"
         case .opportunityClose: return "Fırsat kapanış tarihi"
+        case .opportunityNextStep: return "Fırsat sonraki adımı"
         }
     }
 }

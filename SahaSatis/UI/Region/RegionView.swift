@@ -299,6 +299,7 @@ struct RegionCustomerRow: View {
 /// Her seviyenin üstündeki filtre çubuğu: durum, değerlendirme (menü) ve üç açma/kapama filtresi.
 struct RegionFilterBar: View {
     @Binding var filter: RegionFilter
+    @EnvironmentObject private var settings: AppSettings
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -311,11 +312,11 @@ struct RegionFilterBar: View {
                         }
                     }
                 }
-                menuChip(title: filter.rating?.title ?? "Değerlendirme", isOn: filter.rating != nil) {
+                menuChip(title: filter.rating.map { settings.option(for: $0).name } ?? "Değerlendirme", isOn: filter.rating != nil) {
                     Picker("Değerlendirme", selection: $filter.rating) {
                         Text("Tüm değerlendirmeler").tag(CustomerRating?.none)
-                        ForEach(CustomerRating.allCases, id: \.self) { rating in
-                            Text(rating.title).tag(CustomerRating?.some(rating))
+                        ForEach(settings.pickerOptions(including: filter.rating)) { option in
+                            Text(option.name).tag(CustomerRating?.some(option.rating))
                         }
                     }
                 }

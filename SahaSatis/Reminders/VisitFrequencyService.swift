@@ -1,18 +1,48 @@
 import Foundation
 
-/// Ziyaret sıklığı eşikleri ve görevlerin bildirim saati (Ayarlar'dan).
+/// Ziyaret sıklığı eşikleri (değerlendirme seçeneği başına gün) ve görevlerin bildirim saati (Ayarlar'dan).
 struct VisitFrequencyRules: Equatable, Sendable {
-    var importantDays = 30
-    var promisingDays = 60
-    var weakDays = 120
+    /// Seçenek anahtarı (`RatingOption.id`) → gün. Varsayılan: üç varsayılan seçeneğin mevcut sıklıkları.
+    var daysByRating: [String: Int] = [
+        CustomerRating.important.id: 30,
+        CustomerRating.promising.id: 60,
+        CustomerRating.weak.id: 120
+    ]
+    /// Öncelik sırası (seçenek anahtarları; ilk = en öncelikli): haftalık plan önerilerinin sıralaması.
+    var order: [String] = [CustomerRating.important.id, CustomerRating.promising.id, CustomerRating.weak.id]
+    /// Tanımsız (silinmiş/bilinmeyen) değerlendirme için.
+    var fallbackDays = RatingOption.fallbackDays
     var reminderTime = TimeOfDay(hour: 9)
 
+    init() {}
+
+    init(options: [RatingOption], reminderTime: TimeOfDay) {
+        daysByRating = Dictionary(options.map { ($0.id, $0.visitFrequencyDays) }, uniquingKeysWith: { first, _ in first })
+        order = options.map(\.id)
+        self.reminderTime = reminderTime
+    }
+
+    /// Öncelik sırası (0 = en öncelikli); listede olmayan en sonda.
+    func rank(_ rating: CustomerRating) -> Int {
+        order.firstIndex(of: rating.id) ?? order.count
+    }
+
     func days(for rating: CustomerRating) -> Int {
-        switch rating {
-        case .important: return importantDays
-        case .promising: return promisingDays
-        case .weak: return weakDays
-        }
+        daysByRating[rating.id] ?? fallbackDays
+    }
+
+    // Varsayılan seçenekler için kısayollar (testler ve eski kod).
+    var importantDays: Int {
+        get { days(for: .important) }
+        set { daysByRating[CustomerRating.important.id] = newValue }
+    }
+    var promisingDays: Int {
+        get { days(for: .promising) }
+        set { daysByRating[CustomerRating.promising.id] = newValue }
+    }
+    var weakDays: Int {
+        get { days(for: .weak) }
+        set { daysByRating[CustomerRating.weak.id] = newValue }
     }
 }
 

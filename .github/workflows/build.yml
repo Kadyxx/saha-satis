@@ -49,6 +49,13 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             2>&1 | tee artifacts/xcodebuild.log
 
+      - name: Hataları göster
+        if: failure()
+        run: |
+          grep -nE "error:|TEST FAILED|BUILD FAILED|failed \(" artifacts/xcodebuild.log | head -80 || true
+          xcrun xcresulttool get build-results --path artifacts/Test.xcresult 2>&1 | head -150 || true
+          xcrun xcresulttool get test-results summary --path artifacts/Test.xcresult 2>&1 | head -120 || true
+
       - name: Artifact yükle
         if: always()
         uses: actions/upload-artifact@v4

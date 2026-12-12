@@ -42,7 +42,8 @@ protocol VisitDraftStore: AnyObject {
 final class FileVisitDraftStore: VisitDraftStore {
     private let url: URL
     /// Disk yazımı ana iş parçacığını bloklamasın; seri kuyruk yazma sırasını korur.
-    private let queue = DispatchQueue(label: "visit-draft-store", qos: .utility)
+    private nonisolated static let queue = DispatchQueue(label: "visit-draft-store", qos: .utility)
+    private var queue: DispatchQueue { Self.queue }
 
     init(url: URL = FileVisitDraftStore.defaultURL) {
         self.url = url

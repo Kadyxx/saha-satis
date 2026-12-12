@@ -154,7 +154,7 @@ final class SettingsHelpersTests: XCTestCase {
         XCTAssertEqual(CustomerStatus.current.title, "Mevcut")
         XCTAssertEqual(CustomerStatus.potential.title, "Aday")
         XCTAssertEqual(CustomerStatus.passive.title, "Pasif")
-        XCTAssertEqual(CustomerRating.promising.title, "Potansiyelli", "Değerlendirme rozeti aynı kalır")
+        XCTAssertEqual(RatingOption.defaults().first { $0.id == CustomerRating.promising.id }?.name, "Potansiyelli", "Değerlendirme rozeti aynı kalır")
     }
 
     func testTurkishUppercaseUsesDottedI() {

@@ -63,6 +63,13 @@ struct OpportunityRow: View {
                         .foregroundStyle(isCloseDateOverdue(close) ? Theme.overdue : Theme.textSecondary)
                 }
             }
+            if opportunity.stage.isOpen, let next = opportunity.nextStepDate {
+                let step = opportunity.nextStep.isEmpty ? "Takip" : opportunity.nextStep
+                Label("\(step) · \(AppFormat.date(next))", systemImage: "arrow.turn.down.right")
+                    .font(.caption)
+                    .foregroundStyle(next < calendar.startOfDay(for: now) ? Theme.overdue : Theme.textSecondary)
+                    .lineLimit(1)
+            }
         }
         .padding(.vertical, 2)
     }

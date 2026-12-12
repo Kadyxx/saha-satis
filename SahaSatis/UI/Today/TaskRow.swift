@@ -10,6 +10,7 @@ extension TaskSource {
         case .quoteExpiry: return "clock.badge.exclamationmark"
         case .visitFrequency: return "building.2"
         case .opportunityClose: return "flag"
+        case .opportunityNextStep: return "arrow.turn.down.right.circle"
         }
     }
 }

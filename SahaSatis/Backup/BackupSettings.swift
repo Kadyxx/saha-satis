@@ -25,6 +25,8 @@ struct BackupSettings: Codable, Equatable, Sendable {
     var cityPlan: [String: [String]]?
     var productFamilies: [ProductFamily]?
     var claudeInstruction: String?
+    /// Değerlendirme seçenekleri (ad, renk, sıklık, sıra). Eski yedeklerde yok; o zaman seçenekler değişmez.
+    var ratingOptions: [RatingOption]?
 }
 
 extension BackupSettings {
@@ -50,6 +52,7 @@ extension BackupSettings {
         crmEmail = settings.crmEmail
         cityPlan = settings.cityPlan
         productFamilies = settings.productFamilies
+        ratingOptions = settings.ratingOptions
         // Varsayılan talimat yazılmaz: ileride iyileşen varsayılan eski yedekle ezilmesin.
         claudeInstruction = settings.claudeInstruction == AppSettings.defaultClaudeInstruction
             ? nil : settings.claudeInstruction
@@ -79,6 +82,8 @@ extension BackupSettings {
         if let crmEmail { settings.crmEmail = crmEmail }
         if let cityPlan { settings.cityPlan = cityPlan }
         if let productFamilies { settings.productFamilies = productFamilies }
+        // Eski sıklık alanları yukarıda uygulandı; seçenek listesi varsa (yeni yedek) onu olduğu gibi kullanır.
+        if let ratingOptions, !ratingOptions.isEmpty { settings.ratingOptions = ratingOptions }
         settings.claudeInstruction = claudeInstruction ?? AppSettings.defaultClaudeInstruction
     }
 }

@@ -133,7 +133,19 @@ struct VisitFormView: View {
         .tint(Theme.brandText)
         // Kaydedilmemiş not kaydırarak yanlışlıkla kapatılmasın; çıkış "İptal" veya "Kaydet" ile.
         .interactiveDismissDisabled(model.hasUnsavedChanges)
-        .onChange(of: model.draftContent) { model.scheduleDraftSave() }
+        // Tüm taslağı her çizimde kurup karşılaştırmak yerine alan başına ucuz karşılaştırma.
+        .onChange(of: model.note) { model.scheduleDraftSave() }
+        .onChange(of: model.topic) { model.scheduleDraftSave() }
+        .onChange(of: model.nextStep) { model.scheduleDraftSave() }
+        .onChange(of: model.rawTranscript) { model.scheduleDraftSave() }
+        .onChange(of: model.voice.partialText) { model.scheduleDraftSave() }
+        .onChange(of: model.date) { model.scheduleDraftSave() }
+        .onChange(of: model.type) { model.scheduleDraftSave() }
+        .onChange(of: model.nextStepDate) { model.scheduleDraftSave() }
+        .onChange(of: model.hasNextStepDate) { model.scheduleDraftSave() }
+        .onChange(of: model.selectedContactIDs) { model.scheduleDraftSave() }
+        .onChange(of: model.opportunityLink) { model.scheduleDraftSave() }
+        .onChange(of: model.customer?.id) { model.scheduleDraftSave() }
         // Claude uygulamasına geçerken olduğu gibi arka plana gidişte beklemeden yaz.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willResignActiveNotification)) { _ in
             model.flushDraft()
@@ -298,7 +310,7 @@ struct VisitFormView: View {
         .listRowBackground(Theme.surface)
     }
 
-    /// "Fırsata bağla / yeni fırsat aç": müşterinin açık fırsatları veya yeni fırsat başlığı.
+    /// "Fırsata bağla": müşterinin açık fırsatlarından biriyle ilişki kurar; kayıt oluşturmaz.
     @ViewBuilder
     private var opportunitySection: some View {
         if model.customer != nil {
@@ -308,19 +320,11 @@ struct VisitFormView: View {
                     ForEach(model.availableOpportunities) { opportunity in
                         Text(opportunity.title).tag(OpportunityLink.existing(opportunity.id))
                     }
-                    Text("Yeni fırsat aç…").tag(OpportunityLink.new)
-                }
-                if model.opportunityLink == .new {
-                    FormTextField(title: "Fırsat başlığı", text: $model.newOpportunityTitle)
                 }
             } header: {
                 Text("Fırsat")
             } footer: {
-                if model.opportunityLink == .new {
-                    Text("Kaydedince bu müşteri için \"Yeni\" aşamasında bir fırsat açılır; ayrıntılarını Fırsat/Teklif sekmesinden tamamlayabilirsiniz.")
-                } else {
-                    Text("İsteğe bağlı. Ziyareti bir fırsata bağlarsanız fırsatın detayında görünür.")
-                }
+                Text("İsteğe bağlı. Ziyareti var olan bir fırsata bağlarsanız fırsatın detayında görünür; yeni fırsat oluşturmaz. Fırsatlar Fırsat/Teklif sekmesinden açılır.")
             }
             .listRowBackground(Theme.surface)
         }

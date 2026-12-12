@@ -5,6 +5,7 @@ import UserNotifications
 @MainActor
 final class SystemNotificationScheduler: NotificationScheduling {
     private let center: UNUserNotificationCenter
+    private(set) var lastError: String?
 
     init(center: UNUserNotificationCenter = .current()) {
         self.center = center
@@ -42,13 +43,66 @@ final class SystemNotificationScheduler: NotificationScheduling {
     }
 
     func requestAuthorization() async -> Bool {
-        (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
+        do {
+            return try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        } catch {
+            lastError = "Bildirim izni istenemedi: \(error.localizedDescription)"
+            return false
+        }
     }
 
     func replaceAll(with notifications: [PlannedNotification]) async {
-        center.removeAllPendingNotificationRequests()
+        // Test bildirimi (tanı) yeniden planlamada silinmez; aksi halde 10 sn beklerken uygulamaya dönmek onu yok ederdi.
+        let stale = await center.pendingNotificationRequests()
+            .map(\.identifier)
+            .filter { $0 != NotificationIdentifiers.testID }
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+
+        var failures: [String] = []
         for notification in notifications where notification.fireDate.timeIntervalSinceNow > 2 {
-            try? await center.add(request(for: notification))
+            do {
+                try await center.add(request(for: notification))
+            } catch {
+                failures.append(error.localizedDescription)
+            }
+        }
+        lastError = failures.isEmpty ? nil : "\(failures.count) bildirim planlanamadı: \(failures[0])"
+    }
+
+    func pendingNotifications() async -> [PendingNotificationInfo] {
+        let requests = await center.pendingNotificationRequests()
+        return requests.map { request in
+            let fire: Date?
+            if let trigger = request.trigger as? UNTimeIntervalNotificationTrigger {
+                fire = trigger.nextTriggerDate()
+            } else if let trigger = request.trigger as? UNCalendarNotificationTrigger {
+                fire = trigger.nextTriggerDate()
+            } else {
+                fire = nil
+            }
+            return PendingNotificationInfo(
+                id: request.identifier,
+                title: request.content.title,
+                body: request.content.body,
+                fireDate: fire
+            )
+        }
+        .sorted { ($0.fireDate ?? .distantFuture, $0.id) < ($1.fireDate ?? .distantFuture, $1.id) }
+    }
+
+    func scheduleTest(after seconds: TimeInterval) async -> Bool {
+        let content = UNMutableNotificationContent()
+        content.title = "Saha Satış"
+        content.body = "Test bildirimi: bildirimler çalışıyor."
+        content.sound = .default
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(seconds, 1), repeats: false)
+        let request = UNNotificationRequest(identifier: NotificationIdentifiers.testID, content: content, trigger: trigger)
+        do {
+            try await center.add(request)
+            return true
+        } catch {
+            lastError = "Test bildirimi planlanamadı: \(error.localizedDescription)"
+            return false
         }
     }
 
@@ -70,11 +124,11 @@ final class SystemNotificationScheduler: NotificationScheduling {
             content.categoryIdentifier = NotificationIdentifiers.taskCategory
         }
 
-        let components = Calendar.current.dateComponents(
-            [.year, .month, .day, .hour, .minute, .second],
-            from: notification.fireDate
-        )
-        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        // Saat dilimi/takvim bağımsız mutlak süre: Europe/Istanbul'da ya da başka bir diliminde duvar saati
+        // bileşenlerinin yanlış yorumlanma riski yok. Her yeniden hesaplamada (açılış, öne gelme, veri değişimi)
+        // kalan süre güncel `fireDate`'ten yeniden alınır.
+        let interval = max(notification.fireDate.timeIntervalSinceNow, 1)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
         return UNNotificationRequest(identifier: notification.id, content: content, trigger: trigger)
     }
 }

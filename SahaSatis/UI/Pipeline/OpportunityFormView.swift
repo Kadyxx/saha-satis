@@ -33,6 +33,7 @@ struct OpportunityFormView: View {
                 amountSection
                 stageSection
                 closeDateSection
+                nextStepSection
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
@@ -135,6 +136,27 @@ struct OpportunityFormView: View {
         } footer: {
             if model.hasCloseDate && model.stage.isOpen && context.settings.opportunityCloseReminderEnabled {
                 Text("Kapanıştan \(context.settings.opportunityCloseReminderDays) gün önce hatırlatma oluşur (Ayarlar'dan değiştirilebilir).")
+            }
+        }
+        .listRowBackground(Theme.surface)
+    }
+
+    private var nextStepSection: some View {
+        Section {
+            FormTextField(title: "Sonraki adım", text: $model.nextStep)
+            Toggle("Takip tarihi", isOn: $model.hasNextStepDate)
+            if model.hasNextStepDate {
+                DatePicker("Tarih", selection: $model.nextStepDate, displayedComponents: .date)
+            }
+        } header: {
+            Text("Takip")
+        } footer: {
+            if model.hasNextStepDate && model.stage.isOpen {
+                Text("Bu tarihte Bugün ekranında ve widget'ta takip olarak görünür, bildirim gelir. Ziyaret kaydı oluşturmaz.")
+            } else if model.hasNextStepDate {
+                Text("Kazanıldı/Kaybedildi fırsatlarda takip görevi oluşmaz.")
+            } else {
+                Text("Teklifi olmayan fırsatları da takip edebilmeniz için isteğe bağlı.")
             }
         }
         .listRowBackground(Theme.surface)

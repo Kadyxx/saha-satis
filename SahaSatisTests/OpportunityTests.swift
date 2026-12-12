@@ -630,22 +630,17 @@ final class OpportunityServiceTests: XCTestCase {
         XCTAssertEqual(open.visits?.count, 1)
     }
 
-    func testVisitCanOpenANewOpportunityWithTheDefaultCurrency() throws {
+    /// Fırsat ve ziyaret ayrıdır: ziyaret formu fırsat oluşturmaz, yalnızca var olan bir fırsatla ilişki kurar.
+    func testSavingAVisitNeverCreatesAnOpportunity() throws {
         let env = try TestEnv()
         let customer = try env.makeCustomer()
         let model = visitModel(env, customer: customer, currency: .eur)
 
-        model.opportunityLink = .new
-        XCTAssertFalse(model.canSave, "Yeni fırsat başlığı boşken kaydedilemez")
-        model.newOpportunityTitle = "  Yeni\nfırsat "
         XCTAssertTrue(model.canSave)
         XCTAssertTrue(model.save())
 
-        let created = try XCTUnwrap(try env.repos.opportunities.opportunities(for: customer).first)
-        XCTAssertEqual(created.title, "Yeni fırsat")
-        XCTAssertEqual(created.stage, .lead)
-        XCTAssertEqual(created.currency, .eur)
-        XCTAssertEqual(try env.repos.visits.fetchAll().first?.opportunity?.id, created.id)
+        XCTAssertTrue(try env.repos.opportunities.opportunities(for: customer).isEmpty)
+        XCTAssertNil(try env.repos.visits.fetchAll().first?.opportunity)
     }
 
     func testEditingAVisitCanUnlinkOrKeepAClosedOpportunity() throws {
@@ -673,13 +668,11 @@ final class OpportunityServiceTests: XCTestCase {
         try env.repos.opportunities.add(opportunity, customer: first)
         let model = visitModel(env, customer: first)
         model.opportunityLink = .existing(opportunity.id)
-        model.newOpportunityTitle = "x"
 
         model.customer = second
         model.customerChanged()
 
         XCTAssertEqual(model.opportunityLink, .none)
-        XCTAssertEqual(model.newOpportunityTitle, "")
         XCTAssertTrue(model.availableOpportunities.isEmpty)
     }
 

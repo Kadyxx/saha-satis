@@ -30,6 +30,8 @@ final class BackupTests: XCTestCase {
         try env.repos.contacts.add(contact, to: customer)
 
         let opportunity = Opportunity(title: "Hat 3", estimatedValue: 1234.56, currency: .usd, expectedCloseDate: day)
+        opportunity.nextStep = "Teklif iste"
+        opportunity.nextStepDate = day
         try env.repos.opportunities.add(opportunity, customer: customer)
 
         let quote = Quote(quoteNumber: "T-1", date: day, validUntil: day, currency: .eur, status: .sent, followUpDays: [2, 5])

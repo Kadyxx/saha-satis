@@ -57,6 +57,8 @@ struct SahaSatisApp: App {
                 debugScene: DebugLaunch.scene
             )
             .environmentObject(context)
+            // Değerlendirme rozetleri (ad/renk) Ayarlar'dan okunur.
+            .environmentObject(context.settings)
         }
         .modelContainer(container)
         // Günde bir kez arka planda bildirimleri yeniden hesapla (sistem çalıştırmayı garanti etmez;

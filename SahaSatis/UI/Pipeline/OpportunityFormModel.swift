@@ -18,6 +18,10 @@ final class OpportunityFormModel {
     var hasCloseDate = false
     var closeDate: Date
     var lostReason = ""
+    /// Sonraki adım ve takip tarihi (isteğe bağlı; tarih seçilince Bugün ekranında takip görevi oluşur).
+    var nextStep = ""
+    var hasNextStepDate = false
+    var nextStepDate: Date
     var errorMessage: String?
     private(set) var savedOpportunity: Opportunity?
 
@@ -44,6 +48,8 @@ final class OpportunityFormModel {
         self.currency = opportunity?.currency ?? defaultCurrency
         // Tarih anahtarı açılınca önerilen gün: iki hafta sonrası.
         self.closeDate = calendar.date(byAdding: .day, value: 14, to: now) ?? now
+        // Takip tarihi açılınca önerilen gün: yarın.
+        self.nextStepDate = calendar.date(byAdding: .day, value: 1, to: now) ?? now
 
         if opportunity == nil {
             title = prefillTitle
@@ -56,6 +62,11 @@ final class OpportunityFormModel {
             amountText = AmountParser.groupedEditingText(opportunity.estimatedValue)
             stage = opportunity.stage
             lostReason = opportunity.lostReason
+            nextStep = opportunity.nextStep
+            if let next = opportunity.nextStepDate {
+                hasNextStepDate = true
+                nextStepDate = next
+            }
             if let close = opportunity.expectedCloseDate {
                 hasCloseDate = true
                 closeDate = close
@@ -91,6 +102,8 @@ final class OpportunityFormModel {
         draft.stage = stage
         draft.expectedCloseDate = hasCloseDate ? calendar.startOfDay(for: closeDate) : nil
         draft.lostReason = lostReason
+        draft.nextStep = nextStep
+        draft.nextStepDate = hasNextStepDate ? calendar.startOfDay(for: nextStepDate) : nil
 
         do {
             savedOpportunity = try OpportunityService(repositories: repositories, reminderRules: reminderRules, calendar: calendar)

@@ -55,6 +55,7 @@ struct CustomerFormView: View {
     private let onCreated: ((Customer) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var settings: AppSettings
     @State private var draft: CustomerDraft
     @State private var errorMessage: String?
     /// "Diğer" seçildi: ilçe listede yok, elle yazılır.
@@ -121,13 +122,29 @@ struct CustomerFormView: View {
                 .listRowBackground(Theme.surface)
 
                 Section("Değerlendirme") {
-                    Picker("Değerlendirme", selection: $draft.rating) {
-                        ForEach(CustomerRating.allCases, id: \.self) { rating in
-                            Text(rating.title).tag(rating)
+                    let ratingOptions = settings.pickerOptions(including: draft.rating)
+                    if ratingOptions.count <= 4 {
+                        Picker("Değerlendirme", selection: $draft.rating) {
+                            ForEach(ratingOptions) { option in
+                                Text(option.name).tag(option.rating)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    } else {
+                        Picker("Değerlendirme", selection: $draft.rating) {
+                            ForEach(ratingOptions) { option in
+                                Text(option.name).tag(option.rating)
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
                     FormMultilineField(title: "Kısa değerlendirme notu", text: $draft.ratingNote, lines: 1...3)
+                }
+                .onAppear {
+                    // Yeni müşteri: varsayılan "Potansiyelli" silinmişse listedeki ilk seçenekle başla.
+                    if customer == nil, !settings.ratingOptions.contains(where: { $0.id == draft.rating.id }),
+                       let first = settings.ratingOptions.first {
+                        draft.rating = first.rating
+                    }
                 }
                 .listRowBackground(Theme.surface)
 

@@ -17,12 +17,11 @@ struct VisitFormSeed {
     var pastedReply: String?
 }
 
-/// Ziyaret formundaki "Fırsat" seçimi.
+/// Ziyaret formundaki "Fırsat" seçimi. Yalnızca var olan bir fırsatla İLİŞKİ kurar; ziyaret kaydı hiçbir koşulda
+/// fırsat oluşturmaz (fırsatlar Fırsat/Teklif sekmesinden açılır ve ziyaretlerden/CRM aktarımından bağımsızdır).
 enum OpportunityLink: Hashable {
     case none
     case existing(UUID)
-    /// "Yeni fırsat aç": başlık `newOpportunityTitle` alanından gelir.
-    case new
 }
 
 /// Ziyaret formunun durumu. Veriye yalnızca Repository'ler üzerinden erişir (`VisitService`).
@@ -45,9 +44,8 @@ final class VisitFormModel {
     var hasNextStepDate = false
     var nextStepDate = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
     var errorMessage: String?
-    /// Ziyaretin bağlanacağı fırsat (yok / mevcut / yeni).
+    /// Ziyaretin bağlanacağı fırsat (yok / mevcut).
     var opportunityLink: OpportunityLink = .none
-    var newOpportunityTitle = ""
 
     let voice: VoiceNoteController
     /// Ham metin: sesli not parçalarının birleşimi (kullanıcı notu düzenlese de değişmez); Claude cevabı
@@ -64,6 +62,9 @@ final class VisitFormModel {
     /// Kaydedildi veya vazgeçildi: bundan sonra taslak yazılmaz.
     private(set) var isFinished = false
     @ObservationIgnored private var draftTask: Task<Void, Never>?
+    @ObservationIgnored private var firstPendingAt: ContinuousClock.Instant?
+    private let draftMaxWait: Duration = .seconds(5)
+    @ObservationIgnored private var cachedOpportunities: (customerID: UUID, list: [Opportunity])?
 
     private let repositories: Repositories
     private let reminderMinutes: Int
@@ -142,8 +143,6 @@ final class VisitFormModel {
         content.nextStep = nextStep
         content.nextStepDate = hasNextStepDate ? nextStepDate : nil
         if case .existing(let id) = opportunityLink { content.opportunityID = id }
-        content.wantsNewOpportunity = opportunityLink == .new
-        content.newOpportunityTitle = newOpportunityTitle
         content.rawTranscript = Self.appending(partial, to: rawTranscript)
         content.lastAppliedSummary = lastAppliedSummary
         return content
@@ -158,10 +157,16 @@ final class VisitFormModel {
     /// İçerik değişince çağrılır. Art arda değişiklikler tek yazmada birleşir; bekleyen yazma ertelenmez,
     /// böylece aralıksız yazarken veya konuşurken de en geç `draftDelay` sonra kaydedilir.
     func scheduleDraftSave() {
-        guard draftStore != nil, !isFinished, draftTask == nil else { return }
-        let delay = draftDelay
+        guard draftStore != nil, !isFinished else { return }
+        let now = ContinuousClock.now
+        let first = firstPendingAt ?? now
+        firstPendingAt = first
+        // Her değişiklikte süre yeniden başlar (debounce); aralıksız yazarken en geç `draftMaxWait` sonra yazılır.
+        let capped = first.advanced(by: draftMaxWait)
+        let deadline = min(now.advanced(by: draftDelay), capped)
+        draftTask?.cancel()
         draftTask = Task { [weak self] in
-            try? await Task.sleep(for: delay)
+            try? await Task.sleep(until: deadline, clock: .continuous)
             guard !Task.isCancelled else { return }
             self?.flushDraft()
         }
@@ -171,6 +176,7 @@ final class VisitFormModel {
     func flushDraft(now: Date = Date()) {
         draftTask?.cancel()
         draftTask = nil
+        firstPendingAt = nil
         guard let draftStore, !isFinished else { return }
         if hasUnsavedChanges {
             var draft = draftContent
@@ -191,6 +197,7 @@ final class VisitFormModel {
     func discardDraft() {
         draftTask?.cancel()
         draftTask = nil
+        firstPendingAt = nil
         isFinished = true
         if ownsDraft { draftStore?.delete() }
         ownsDraft = false
@@ -212,10 +219,7 @@ final class VisitFormModel {
         if let day = draft.nextStepDate { nextStepDate = day }
         rawTranscript = draft.rawTranscript
         lastAppliedSummary = draft.lastAppliedSummary
-        newOpportunityTitle = draft.newOpportunityTitle
-        if draft.wantsNewOpportunity {
-            opportunityLink = .new
-        } else if let id = draft.opportunityID, (try? repositories.opportunities.opportunity(id: id)) != nil {
+        if let id = draft.opportunityID, (try? repositories.opportunities.opportunity(id: id)) != nil {
             opportunityLink = .existing(id)
         } else {
             opportunityLink = .none
@@ -230,9 +234,7 @@ final class VisitFormModel {
 
     var isEditing: Bool { existingVisit != nil }
     var canSave: Bool {
-        guard customer != nil else { return false }
-        if opportunityLink == .new { return !VisitText.singleLine(newOpportunityTitle).isEmpty }
-        return true
+        customer != nil
     }
 
     // MARK: - Müşteri ve kişiler
@@ -242,7 +244,6 @@ final class VisitFormModel {
         reloadContacts()
         selectedContactIDs = []
         opportunityLink = .none
-        newOpportunityTitle = ""
     }
 
     private func reloadContacts() {
@@ -266,10 +267,14 @@ final class VisitFormModel {
     /// Seçilebilecek fırsatlar: müşterinin açık fırsatları (+ düzenlenen ziyaretin zaten bağlı olduğu fırsat,
     /// kapanmış olsa bile). Beklenen kapanış tarihi yakın olan önce.
     var availableOpportunities: [Opportunity] {
-        guard let customer, let all = try? repositories.opportunities.opportunities(for: customer) else { return [] }
+        guard let customer else { return [] }
+        if let cached = cachedOpportunities, cached.customerID == customer.id { return cached.list }
+        guard let all = try? repositories.opportunities.opportunities(for: customer) else { return [] }
         let linkedID = existingVisit?.opportunity?.id
-        return PipelineGrouping.groups(from: all.filter { $0.stage.isOpen || $0.id == linkedID })
+        let list = PipelineGrouping.groups(from: all.filter { $0.stage.isOpen || $0.id == linkedID })
             .flatMap(\.opportunities)
+        cachedOpportunities = (customer.id, list)
+        return list
     }
 
     private func selectedOpportunity() -> Opportunity? {
@@ -366,10 +371,9 @@ final class VisitFormModel {
         draft.transcript = rawTranscript
         draft.nextStep = nextStep.trimmingCharacters(in: .whitespacesAndNewlines)
         draft.nextStepDate = hasNextStepDate ? nextStepDate : nil
-        draft.newOpportunityTitle = opportunityLink == .new ? newOpportunityTitle : ""
 
         let selected = contacts.filter { selectedContactIDs.contains($0.id) }
-        let service = VisitService(repositories: repositories, reminderMinutes: reminderMinutes, defaultCurrency: defaultCurrency)
+        let service = VisitService(repositories: repositories, reminderMinutes: reminderMinutes)
         do {
             try service.save(draft, customer: customer, contacts: selected, opportunity: selectedOpportunity(), existing: existingVisit)
             discardDraft()

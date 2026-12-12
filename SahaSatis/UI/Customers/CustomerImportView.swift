@@ -1,19 +1,57 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Seçilen CSV dosyasının ayrıştırılmış hâli (içe aktarma akışının girdisi).
+/// İçe aktarma dosyası açılamadığında kullanıcıya gösterilen neden.
+struct ImportFileError: Error, Equatable, LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// Seçilen CSV veya Excel (.xlsx) dosyasının ayrıştırılmış hâli (içe aktarma akışının girdisi).
 struct ImportSession: Identifiable {
     let id = UUID()
     let fileName: String
     let rows: [[String]]
     let delimiter: Character
+    /// Excel dosyasıysa okunan sayfanın adı; CSV'de nil.
+    var sheetName: String?
+    var isExcel = false
 
-    /// Dosya baytlarından oturum; okunamayan/boş dosyada nil.
+    /// Dosya baytlarından oturum; okunamayan/boş dosyada nil (ayrıntılı neden için `load`).
     static func make(fileName: String, data: Data) -> ImportSession? {
-        guard let text = CSVParser.decode(data) else { return nil }
+        try? load(fileName: fileName, data: data)
+    }
+
+    /// Excel (.xlsx) zip dosyasıdır: ad uzantısı ya da "PK" imzası.
+    static func looksLikeExcel(fileName: String, data: Data) -> Bool {
+        fileName.lowercased().hasSuffix(".xlsx") || data.starts(with: [0x50, 0x4B])
+    }
+
+    static func load(fileName: String, data: Data) throws -> ImportSession {
+        if looksLikeExcel(fileName: fileName, data: data) {
+            do {
+                let sheet = try XLSXReader.read(data)
+                guard sheet.rows.count > 1 else {
+                    throw ImportFileError(message: "Excel sayfasında başlık satırı dışında veri yok.")
+                }
+                return ImportSession(
+                    fileName: fileName, rows: sheet.rows, delimiter: ";", sheetName: sheet.name, isExcel: true
+                )
+            } catch let error as ImportFileError {
+                throw error
+            } catch {
+                throw ImportFileError(message: error.localizedDescription)
+            }
+        }
+        if fileName.lowercased().hasSuffix(".xls") {
+            throw ImportFileError(message: "Eski .xls biçimi desteklenmiyor. Excel'de Farklı Kaydet ile .xlsx (Excel Çalışma Kitabı) seçin.")
+        }
+        guard let text = CSVParser.decode(data) else {
+            throw ImportFileError(message: "Dosya okunamadı. CSV (UTF-8 ya da Windows-1254) veya Excel (.xlsx) olmalı.")
+        }
         let delimiter = CSVParser.detectDelimiter(text)
         let rows = CSVParser.parse(text, delimiter: delimiter)
-        guard rows.count > 1 else { return nil }
+        guard rows.count > 1 else { throw ImportFileError(message: "Dosyada başlık satırından sonra veri satırı yok.") }
         return ImportSession(fileName: fileName, rows: rows, delimiter: delimiter)
     }
 
@@ -44,7 +82,7 @@ private final class ImportFlowModel {
     }
 }
 
-/// CSV içe aktarma: 1) sütun eşleme → 2) önizleme (sayılar, değerlendirme, çakışma politikası) → içe aktar.
+/// CSV / Excel içe aktarma: 1) sütun eşleme → 2) önizleme (sayılar, değerlendirme, çakışma politikası) → içe aktar.
 struct CustomerImportView: View {
     let repositories: Repositories
     let regionCities: [String]
@@ -53,6 +91,7 @@ struct CustomerImportView: View {
     let onFinished: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var settings: AppSettings
     @State private var model: ImportFlowModel
     @State private var path: NavigationPath
     @State private var resultMessage: String?
@@ -100,7 +139,11 @@ struct CustomerImportView: View {
             Section {
                 LabeledContent("Dosya", value: session.fileName)
                 LabeledContent("Kayıt", value: "\(session.rows.count - 1) satır")
-                LabeledContent("Ayraç", value: session.delimiterName)
+                if session.isExcel {
+                    LabeledContent("Sayfa", value: session.sheetName ?? "İlk sayfa")
+                } else {
+                    LabeledContent("Ayraç", value: session.delimiterName)
+                }
             }
             .listRowBackground(Theme.surface)
 
@@ -158,14 +201,14 @@ struct CustomerImportView: View {
 
             Section {
                 Picker("Değerlendirme", selection: $model.rating) {
-                    ForEach(CustomerRating.allCases, id: \.self) { rating in
-                        Text(rating.title).tag(rating)
+                    ForEach(settings.pickerOptions(including: model.rating)) { option in
+                        Text(option.name).tag(option.rating)
                     }
                 }
             } header: {
                 Text("Yeni müşteriler")
             } footer: {
-                Text("Eklenenler \"Aday\" durumunda açılır.")
+                Text(ratingFooter(items))
             }
             .listRowBackground(Theme.surface)
 
@@ -216,6 +259,19 @@ struct CustomerImportView: View {
         .background(Theme.background)
         .navigationTitle("Önizleme")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            // Varsayılan "Potansiyelli" silinmişse listedeki ilk seçenekle başla.
+            if !settings.ratingOptions.contains(where: { $0.id == model.rating.id }), let first = settings.ratingOptions.first {
+                model.rating = first.rating
+            }
+        }
+    }
+
+    private func ratingFooter(_ items: [ImportItem]) -> String {
+        var text = "Eklenenler \"Aday\" durumunda açılır. Dosyada Değerlendirme sütunu varsa ve bir seçenek adıyla eşleşirse o kullanılır; boş veya tanınmayan değerler için burada seçilen kullanılır."
+        let unknown = CustomerImporter.unrecognizedRatingCount(items, options: settings.ratingOptions)
+        if unknown > 0 { text += " \(unknown) satırdaki değerlendirme tanınmadı." }
+        return text
     }
 
     private func countRow(_ title: String, _ count: Int, color: Color) -> some View {
@@ -227,7 +283,7 @@ struct CustomerImportView: View {
     private func apply(_ items: [ImportItem]) {
         do {
             let result = try CustomerImporter.apply(
-                items, policy: model.policy, rating: model.rating,
+                items, policy: model.policy, rating: model.rating, ratingOptions: settings.ratingOptions,
                 regionCities: regionCities, repositories: repositories
             )
             var parts = ["\(result.added) müşteri eklendi"]

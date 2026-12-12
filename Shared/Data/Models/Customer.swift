@@ -22,7 +22,8 @@ final class Customer {
     var longitude: Double?
 
     var statusRaw: String = CustomerStatus.potential.rawValue
-    var ratingRaw: String = CustomerRating.promising.rawValue
+    /// Değerlendirme seçeneğinin anahtarı (`RatingOption.id`; varsayılanlar: important / promising / weak).
+    var ratingRaw: String = CustomerRating.promising.id
     var ratingNote: String = ""
     var notes: String = ""
 
@@ -59,7 +60,7 @@ final class Customer {
         self.sector = sector
         self.address = address
         self.statusRaw = status.rawValue
-        self.ratingRaw = rating.rawValue
+        self.ratingRaw = rating.id
         self.ratingNote = ratingNote
         self.notes = notes
         self.ownerUserID = ownerUserID
@@ -71,8 +72,8 @@ final class Customer {
     }
 
     var rating: CustomerRating {
-        get { CustomerRating(rawValue: ratingRaw) ?? .promising }
-        set { ratingRaw = newValue.rawValue }
+        get { CustomerRating(id: ratingRaw.isEmpty ? CustomerRating.promising.id : ratingRaw) }
+        set { ratingRaw = newValue.id }
     }
 
     /// Hesaplanan: en yeni ziyaretin tarihi.

@@ -16,15 +16,13 @@ struct VisitFormDraft: Codable, Equatable, Sendable {
     /// Takip tarihi kapalıysa nil.
     var nextStepDate: Date?
     var opportunityID: UUID?
-    var wantsNewOpportunity = false
-    var newOpportunityTitle = ""
     var rawTranscript = ""
     var lastAppliedSummary: String?
     var savedAt = Date(timeIntervalSinceReferenceDate: 0)
 
     /// Kullanıcının kaybetmek istemeyeceği bir şey girildi mi? Yalnızca müşteri seçmek sayılmaz.
     var hasUserInput: Bool {
-        let texts = [topic, note, nextStep, rawTranscript, newOpportunityTitle]
+        let texts = [topic, note, nextStep, rawTranscript]
         return texts.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             || !contactIDs.isEmpty
             || nextStepDate != nil
@@ -43,6 +41,8 @@ protocol VisitDraftStore: AnyObject {
 @MainActor
 final class FileVisitDraftStore: VisitDraftStore {
     private let url: URL
+    /// Disk yazımı ana iş parçacığını bloklamasın; seri kuyruk yazma sırasını korur.
+    private let queue = DispatchQueue(label: "visit-draft-store", qos: .utility)
 
     init(url: URL = FileVisitDraftStore.defaultURL) {
         self.url = url
@@ -54,17 +54,26 @@ final class FileVisitDraftStore: VisitDraftStore {
 
     /// Dosya yoksa veya okunamıyorsa nil.
     func load() -> VisitFormDraft? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(VisitFormDraft.self, from: data)
+        let url = url
+        // Bekleyen yazmalar bittikten sonra okur.
+        return queue.sync {
+            guard let data = try? Data(contentsOf: url) else { return nil }
+            return try? JSONDecoder().decode(VisitFormDraft.self, from: data)
+        }
     }
 
     func save(_ draft: VisitFormDraft) throws {
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(draft).write(to: url, options: .atomic)
+        let data = try JSONEncoder().encode(draft)
+        let url = url
+        queue.async {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        }
     }
 
     func delete() {
-        try? FileManager.default.removeItem(at: url)
+        let url = url
+        queue.async { try? FileManager.default.removeItem(at: url) }
     }
 }
 

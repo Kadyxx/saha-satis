@@ -232,7 +232,7 @@ final class SampleDataTests: XCTestCase {
         let customers = try env.repos.customers.fetchAll()
         XCTAssertEqual(customers.count, 6)
         XCTAssertGreaterThanOrEqual(Set(customers.map(\.city)).count, 5)
-        XCTAssertEqual(Set(customers.map(\.rating)), Set(CustomerRating.allCases))
+        XCTAssertEqual(Set(customers.map(\.rating)), Set([CustomerRating.important, .promising, .weak]))
         XCTAssertEqual(Set(customers.map(\.status)), Set(CustomerStatus.allCases))
 
         let showcase = try XCTUnwrap(customers.first { $0.name == SampleData.showcaseName })

@@ -288,3 +288,25 @@ final class VisitDraftTests: XCTestCase {
         XCTAssertNil(makeContext(store).pendingDraft)
     }
 }
+
+@MainActor
+final class VisitDraftDebounceTests: XCTestCase {
+    func testContinuousChangesRestartTheTimer() async throws {
+        let env = try TestEnv()
+        let store = InMemoryVisitDraftStore()
+        let model = VisitFormModel(
+            repositories: env.repos, reminderMinutes: 9 * 60, engine: MockSpeechEngine(),
+            customer: try env.makeCustomer(), visit: nil,
+            draftStore: store, draftDelay: .milliseconds(300)
+        )
+        for i in 0..<4 {
+            model.note = "n\(i)"
+            model.scheduleDraftSave()
+            try await Task.sleep(for: .milliseconds(150))
+        }
+        XCTAssertEqual(store.saveCount, 0, "yazma sürerken beklemeli")
+        try await Task.sleep(for: .milliseconds(700))
+        XCTAssertEqual(store.saveCount, 1)
+        XCTAssertEqual(store.draft?.note, "n3")
+    }
+}

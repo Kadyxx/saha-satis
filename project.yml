@@ -10,6 +10,8 @@ configs:
   Debug: debug
   Release: release
   FreeDevice: release
+  # TestFlight: ücretli hesapla App Store Connect'e yükleme (docs/TESTFLIGHT.md). FreeDevice ile aynı yetkiler.
+  TestFlight: release
 
 # FreeDevice kimlik öneki ve takım kimliği git'e girmeyen yerel dosyadan okunur (Config/LocalSigning.xcconfig;
 # örnek: Config/LocalSigning.example.xcconfig). Dosya yoksa varsayılanlar (com.kadyxx, takım boş) geçerlidir.
@@ -54,6 +56,16 @@ settings:
       GCC_OPTIMIZATION_LEVEL: s
       ENABLE_TESTABILITY: NO
       DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
+    TestFlight:
+      # Kimlikler sabit (portalda kayıtlı). DEVELOPMENT_TEAM ve CURRENT_PROJECT_VERSION CI'da komut satırından gelir.
+      APP_BUNDLE_ID: com.kadyxx.sahasatis
+      APP_GROUP_ID: group.com.kadyxx.sahasatis
+      CODE_SIGN_STYLE: Automatic
+      SWIFT_OPTIMIZATION_LEVEL: -O
+      SWIFT_COMPILATION_MODE: wholemodule
+      GCC_OPTIMIZATION_LEVEL: s
+      ENABLE_TESTABILITY: NO
+      DEBUG_INFORMATION_FORMAT: dwarf-with-dsym
 
 targets:
   SahaSatis:
@@ -71,6 +83,9 @@ targets:
         CODE_SIGN_ENTITLEMENTS: Config/SahaSatis.entitlements
       configs:
         FreeDevice:
+          CODE_SIGN_ENTITLEMENTS: Config/SahaSatis-FreeDevice.entitlements
+        # TestFlight: yetkiler şimdilik FreeDevice ile aynı (yalnızca App Groups); iCloud sonraya bırakıldı.
+        TestFlight:
           CODE_SIGN_ENTITLEMENTS: Config/SahaSatis-FreeDevice.entitlements
     info:
       path: Generated/SahaSatis-Info.plist
@@ -123,6 +138,7 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         AppGroupID: $(APP_GROUP_ID)
+        ITSAppUsesNonExemptEncryption: false
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
@@ -182,3 +198,18 @@ schemes:
       config: FreeDevice
     archive:
       config: FreeDevice
+
+  # CI: TestFlight'a yükleme arşivi (.github/workflows/testflight.yml).
+  SahaSatis-TestFlight:
+    build:
+      targets:
+        SahaSatis: all
+        SahaSatisWidget: all
+    run:
+      config: TestFlight
+    profile:
+      config: TestFlight
+    analyze:
+      config: TestFlight
+    archive:
+      config: TestFlight

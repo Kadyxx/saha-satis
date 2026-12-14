@@ -1,0 +1,134 @@
+name: TestFlight
+
+# Yalnızca elle tetiklenir (Actions > TestFlight > Run workflow).
+# XcodeGen -> Release arşivi (TestFlight yapılandırması) -> App Store Connect API anahtarıyla otomatik imzalama
+# -> app-store-connect yöntemiyle dışa aktarma ve TestFlight'a yükleme (docs/TESTFLIGHT.md).
+# Sürüm numarası project.yml'deki MARKETING_VERSION, derleme numarası github.run_number.
+#
+# Gizli değerler (Settings > Secrets): ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (p8 dosyasının metni), APPLE_TEAM_ID.
+# .p8 yalnızca runner'ın geçici klasörüne yazılır ve iş bitince (hata olsa da) silinir.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gizli değerlerin tanımlı olduğunu denetle
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          for name in ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID ASC_KEY_P8; do
+            if [ -z "${!name}" ]; then echo "HATA: $name secret'ı tanımlı değil" >&2; exit 1; fi
+          done
+
+      - name: En yeni Xcode'u seç
+        run: |
+          # App Store Connect güncel SDK ile derlenmiş yüklemeleri ister.
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -E 'Xcode_[0-9.]+\.app$' | sort -V | tail -1)
+          echo "Seçilen: $XCODE"
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: XcodeGen kur
+        run: brew install xcodegen
+
+      - name: Xcode projesini üret
+        run: xcodegen generate
+
+      - name: API anahtarını geçici dosyaya yaz
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          KEY_DIR="$RUNNER_TEMP/asc-key"
+          mkdir -p "$KEY_DIR"
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY_DIR/AuthKey.p8"
+          echo "ASC_KEY_PATH=$KEY_DIR/AuthKey.p8" >> "$GITHUB_ENV"
+
+      - name: Release arşivi oluştur (otomatik imzalama)
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts build
+          xcodebuild archive \
+            -project SahaSatis.xcodeproj \
+            -scheme SahaSatis-TestFlight \
+            -configuration TestFlight \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/SahaSatis.xcarchive \
+            -derivedDataPath build/DerivedData \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            2>&1 | tee artifacts/archive.log
+
+      - name: Arşivi doğrula
+        run: bash scripts/ci/check-testflight.sh build/SahaSatis.xcarchive
+
+      - name: Dışa aktar ve TestFlight'a yükle
+        run: |
+          set -euo pipefail
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath build/SahaSatis.xcarchive \
+            -exportPath build/export \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$ASC_KEY_PATH" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee artifacts/export.log
+          grep -qiE "Upload succeeded|EXPORT SUCCEEDED" artifacts/export.log
+
+      - name: Hata ayıklama kayıtlarını topla
+        if: failure()
+        run: |
+          grep -nE "error:|warning: .*(profile|sign)|Error|failed" artifacts/*.log | head -60 || true
+          LOGS=$(ls -dt "${TMPDIR:-/tmp}"/SahaSatis_*.xcdistributionlogs 2>/dev/null | head -1 || true)
+          if [ -n "$LOGS" ]; then mkdir -p artifacts/distribution && cp -R "$LOGS" artifacts/distribution/; fi
+
+      - name: Kayıtları yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-logs
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: API anahtarını sil
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/asc-key"

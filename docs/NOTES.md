@@ -682,5 +682,4 @@ akışı, widget'ların gerçek ana/kilit ekranında yerleşimi (özellikle büy
 - **FreeDevice değişmedi:** yapılandırma, şema, yetki dosyası ve `check-freedevice.sh` aynı; `build.yml` her push'ta onu doğrulamaya devam eder.
 - **Xcode:** TestFlight işi runner'daki en yeni `Xcode_*.app`'i seçer (Apple güncel SDK ister); diğer iş akışları varsayılan Xcode'da kalır.
 - **Rehber:** `docs/TESTFLIGHT.md` (tetikleme, Internal Testing grubu, TestFlight'tan kurulum, yedekten geri yükleme).
-- **Runner (2026-12-14):** `macos-15-intel` havuzunda iş 15 dk atanamadı ("not acquired by Runner", iki kez); `build.yml` ve `testflight.yml` `macos-15` (arm64) oldu. `screenshots.yml` intel'de kaldı. Arm64'te de kapasite sorunu çıkarsa tekrar değerlendirilir.
-
+- **Runner (2026-12-14):** GitHub tarafında macOS kapasite sorunu vardı ("not acquired by Runner", "capacity constraints for macOS arm64"). Etiketler dönüşümlü denendi (intel/26/15); 7. denemede `macos-15-intel` atandı ve CI yeşil oldu. Üç iş akışı da `macos-15-intel`'de. Kapasite sorunu yinelerse `macos-15` / `macos-26` denenebilir (hepsi aynı adımlarla çalışmalı; `macos-26` ve `macos-15` bu turda test edilemedi).
